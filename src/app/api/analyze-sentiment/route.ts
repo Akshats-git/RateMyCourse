@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { createClient } from '@/utils/supabase/server';
+import { preprocessComment } from '@/lib/sentiment-comment';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { SENTIMENT_CONFIG } from '@/lib/sentiment-config';
 import { analyzeSentiment, isAIServiceConfigured } from '@/lib/ai-service';
@@ -24,44 +25,6 @@ interface SentimentResult {
   primaryEmotion: string | null;
   emotionIntensity: number | null;
   rawResponse: any;
-}
-
-/**
- * Preprocess and validate comment text
- */
-function preprocessComment(comment: string): { valid: boolean; error?: string; preprocessed?: string } {
-  // Check minimum length
-  if (!comment || comment.trim().length < SENTIMENT_CONFIG.preprocessing.minCommentLength) {
-    return {
-      valid: false,
-      error: `Comment must be at least ${SENTIMENT_CONFIG.preprocessing.minCommentLength} characters`
-    };
-  }
-
-  // Check maximum length
-  if (comment.length > SENTIMENT_CONFIG.preprocessing.maxCommentLength) {
-    return {
-      valid: false,
-      error: `Comment exceeds maximum length of ${SENTIMENT_CONFIG.preprocessing.maxCommentLength} characters`
-    };
-  }
-
-  // Check word count
-  const wordCount = comment.trim().split(/\s+/).length;
-  if (wordCount < SENTIMENT_CONFIG.preprocessing.minWordCount) {
-    return {
-      valid: false,
-      error: `Comment must contain at least ${SENTIMENT_CONFIG.preprocessing.minWordCount} words`
-    };
-  }
-
-  // Basic preprocessing
-  const preprocessed = comment.trim();
-
-  return {
-    valid: true,
-    preprocessed
-  };
 }
 
 /**
@@ -123,6 +86,7 @@ export async function POST(request: Request) {
     }
 
     // Verify review exists
+    const supabase = await createClient();
     const { data: review, error: reviewError } = await supabase
       .from('reviews')
       .select('id, target_type, comment')
@@ -259,6 +223,7 @@ export async function GET(request: Request) {
     }
 
     // Fetch sentiment analysis
+    const supabase = await createClient();
     const { data, error } = await supabase
       .from('review_sentiments')
       .select('*')

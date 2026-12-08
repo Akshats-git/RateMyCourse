@@ -17,9 +17,9 @@ DROP TABLE IF EXISTS users;
 
 -- Create the users table
 CREATE TABLE users (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   auth_id UUID NOT NULL UNIQUE,
-  anonymous_id UUID NOT NULL UNIQUE DEFAULT uuid_generate_v4(),
+  anonymous_id UUID NOT NULL UNIQUE DEFAULT pg_catalog.gen_random_uuid(),
   verification_hash TEXT NOT NULL,
   salt TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -28,7 +28,7 @@ CREATE TABLE users (
 
 -- Create the courses table
 CREATE TABLE courses (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   code TEXT NOT NULL UNIQUE,
   title TEXT NOT NULL,
   department TEXT NOT NULL,
@@ -43,7 +43,7 @@ CREATE TABLE courses (
 
 -- Create the professors table
 CREATE TABLE professors (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   name TEXT NOT NULL,
   post TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
@@ -69,7 +69,7 @@ CREATE TABLE professors_courses (
 
 -- Create the reviews table
 CREATE TABLE reviews (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   anonymous_id UUID NOT NULL,
   target_id UUID NOT NULL,
   target_type TEXT NOT NULL CHECK (target_type IN ('course', 'professor')),
@@ -93,7 +93,7 @@ CREATE TABLE reviews (
 
 -- Create the votes table
 CREATE TABLE votes (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   review_id UUID NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
   anonymous_id UUID NOT NULL,
   vote_type TEXT NOT NULL CHECK (vote_type IN ('helpful', 'unhelpful')),
@@ -105,7 +105,7 @@ CREATE TABLE votes (
 
 -- Create the flags table
 CREATE TABLE flags (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   review_id UUID NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
   reason TEXT NOT NULL,
   anonymous_id UUID NOT NULL,
@@ -128,51 +128,51 @@ CREATE OR REPLACE FUNCTION update_course_ratings()
 RETURNS TRIGGER AS $$
 BEGIN
   IF (TG_OP = 'INSERT' OR TG_OP = 'UPDATE') AND NEW.target_type = 'course' THEN
-    UPDATE courses
+    UPDATE public.courses
     SET 
       overall_rating = (
         SELECT COALESCE(AVG(rating_value), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = NEW.target_id AND target_type = 'course'
       ),
       difficulty_rating = (
         SELECT COALESCE(AVG(difficulty_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = NEW.target_id AND target_type = 'course'
       ),
       workload_rating = (
         SELECT COALESCE(AVG(workload_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = NEW.target_id AND target_type = 'course'
       ),
       review_count = (
         SELECT COUNT(*) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = NEW.target_id AND target_type = 'course'
       ),
       updated_at = NOW()
     WHERE id = NEW.target_id;
   ELSIF TG_OP = 'DELETE' AND OLD.target_type = 'course' THEN
-    UPDATE courses
+    UPDATE public.courses
     SET 
       overall_rating = (
         SELECT COALESCE(AVG(rating_value), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = OLD.target_id AND target_type = 'course'
       ),
       difficulty_rating = (
         SELECT COALESCE(AVG(difficulty_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = OLD.target_id AND target_type = 'course'
       ),
       workload_rating = (
         SELECT COALESCE(AVG(workload_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = OLD.target_id AND target_type = 'course'
       ),
       review_count = (
         SELECT COUNT(*) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = OLD.target_id AND target_type = 'course'
       ),
       updated_at = NOW()
@@ -180,68 +180,68 @@ BEGIN
   END IF;
   RETURN NULL;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
 
 -- Create function to update professor ratings
 CREATE OR REPLACE FUNCTION update_professor_ratings() 
 RETURNS TRIGGER AS $$
 BEGIN
   IF (TG_OP = 'INSERT' OR TG_OP = 'UPDATE') AND NEW.target_type = 'professor' THEN
-    UPDATE professors
+    UPDATE public.professors
     SET 
       overall_rating = (
         SELECT COALESCE(AVG(rating_value), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = NEW.target_id AND target_type = 'professor'
       ),
       knowledge_rating = (
         SELECT COALESCE(AVG(knowledge_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = NEW.target_id AND target_type = 'professor'
       ),
       teaching_rating = (
         SELECT COALESCE(AVG(teaching_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = NEW.target_id AND target_type = 'professor'
       ),
       approachability_rating = (
         SELECT COALESCE(AVG(approachability_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = NEW.target_id AND target_type = 'professor'
       ),
       review_count = (
         SELECT COUNT(*) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = NEW.target_id AND target_type = 'professor'
       ),
       updated_at = NOW()
     WHERE id = NEW.target_id;
   ELSIF TG_OP = 'DELETE' AND OLD.target_type = 'professor' THEN
-    UPDATE professors
+    UPDATE public.professors
     SET 
       overall_rating = (
         SELECT COALESCE(AVG(rating_value), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = OLD.target_id AND target_type = 'professor'
       ),
       knowledge_rating = (
         SELECT COALESCE(AVG(knowledge_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = OLD.target_id AND target_type = 'professor'
       ),
       teaching_rating = (
         SELECT COALESCE(AVG(teaching_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = OLD.target_id AND target_type = 'professor'
       ),
       approachability_rating = (
         SELECT COALESCE(AVG(approachability_rating), 0) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = OLD.target_id AND target_type = 'professor'
       ),
       review_count = (
         SELECT COUNT(*) 
-        FROM reviews 
+        FROM public.reviews
         WHERE target_id = OLD.target_id AND target_type = 'professor'
       ),
       updated_at = NOW()
@@ -249,7 +249,7 @@ BEGIN
   END IF;
   RETURN NULL;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
 
 -- Create function to update review votes
 CREATE OR REPLACE FUNCTION update_review_votes() 
@@ -385,7 +385,7 @@ CREATE POLICY user_insert ON users
 CREATE POLICY user_update ON users 
   FOR UPDATE USING (auth_id = auth.uid()) WITH CHECK (auth_id = auth.uid());
 
--- Course policies (public read, admin write, but allow trigger updates)
+-- Course policies (public read, admin write)
 CREATE POLICY course_select ON courses 
   FOR SELECT USING (true);
 
@@ -393,12 +393,12 @@ CREATE POLICY course_insert ON courses
   FOR INSERT WITH CHECK (is_admin());
 
 CREATE POLICY course_update ON courses 
-  FOR UPDATE USING (true) WITH CHECK (true);
+  FOR UPDATE USING (is_admin()) WITH CHECK (is_admin());
 
 CREATE POLICY course_delete ON courses 
   FOR DELETE USING (is_admin());
 
--- Professor policies (public read, admin write, but allow trigger updates)
+-- Professor policies (public read, admin write)
 CREATE POLICY professor_select ON professors 
   FOR SELECT USING (true);
 
@@ -406,7 +406,7 @@ CREATE POLICY professor_insert ON professors
   FOR INSERT WITH CHECK (is_admin());
 
 CREATE POLICY professor_update ON professors 
-  FOR UPDATE USING (true) WITH CHECK (true);
+  FOR UPDATE USING (is_admin()) WITH CHECK (is_admin());
 
 CREATE POLICY professor_delete ON professors 
   FOR DELETE USING (is_admin());
@@ -527,7 +527,7 @@ CREATE TRIGGER on_auth_user_created
 -- Stores sentiment analysis results for each review
 
 CREATE TABLE IF NOT EXISTS review_sentiments (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   review_id UUID NOT NULL UNIQUE REFERENCES reviews(id) ON DELETE CASCADE,
   
   -- Overall sentiment analysis
@@ -653,20 +653,27 @@ DECLARE
   sentiment_dist JSONB;
   aspect_avg JSONB;
 BEGIN
-  -- Get the target course ID from the review
-  SELECT r.target_id INTO target_course_id
-  FROM reviews r
-  WHERE r.id = NEW.review_id AND r.target_type = 'course';
-  
+  IF TG_TABLE_NAME = 'reviews' THEN
+    -- A cascading sentiment delete cannot look up the already deleted review.
+    IF OLD.target_type = 'course' THEN
+      target_course_id := OLD.target_id;
+    END IF;
+  ELSE
+    SELECT r.target_id INTO target_course_id
+    FROM public.reviews r
+    WHERE r.id = CASE WHEN TG_OP = 'DELETE' THEN OLD.review_id ELSE NEW.review_id END
+      AND r.target_type = 'course';
+  END IF;
+
   -- Only proceed if this is a course review
   IF target_course_id IS NULL THEN
-    RETURN NEW;
+    RETURN NULL;
   END IF;
   
   -- Calculate average sentiment score
   SELECT COALESCE(AVG(rs.overall_sentiment), 0) INTO avg_sentiment
-  FROM review_sentiments rs
-  JOIN reviews r ON rs.review_id = r.id
+  FROM public.review_sentiments rs
+  JOIN public.reviews r ON rs.review_id = r.id
   WHERE r.target_id = target_course_id AND r.target_type = 'course';
   
   -- Calculate sentiment distribution
@@ -677,21 +684,21 @@ BEGIN
     'negative', COUNT(*) FILTER (WHERE overall_sentiment >= 2 AND overall_sentiment < 3),
     'very_negative', COUNT(*) FILTER (WHERE overall_sentiment < 2)
   ) INTO sentiment_dist
-  FROM review_sentiments rs
-  JOIN reviews r ON rs.review_id = r.id
+  FROM public.review_sentiments rs
+  JOIN public.reviews r ON rs.review_id = r.id
   WHERE r.target_id = target_course_id AND r.target_type = 'course';
   
   -- Update the course table
-  UPDATE courses
+  UPDATE public.courses
   SET 
     sentiment_score = avg_sentiment,
     sentiment_distribution = sentiment_dist,
     sentiment_updated_at = NOW()
   WHERE id = target_course_id;
   
-  RETURN NEW;
+  RETURN NULL;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
 
 -- ============================================================================
 -- 6. CREATE FUNCTION TO UPDATE PROFESSOR SENTIMENT AGGREGATES
@@ -704,20 +711,27 @@ DECLARE
   avg_sentiment NUMERIC;
   sentiment_dist JSONB;
 BEGIN
-  -- Get the target professor ID from the review
-  SELECT r.target_id INTO target_professor_id
-  FROM reviews r
-  WHERE r.id = NEW.review_id AND r.target_type = 'professor';
-  
+  IF TG_TABLE_NAME = 'reviews' THEN
+    -- A cascading sentiment delete cannot look up the already deleted review.
+    IF OLD.target_type = 'professor' THEN
+      target_professor_id := OLD.target_id;
+    END IF;
+  ELSE
+    SELECT r.target_id INTO target_professor_id
+    FROM public.reviews r
+    WHERE r.id = CASE WHEN TG_OP = 'DELETE' THEN OLD.review_id ELSE NEW.review_id END
+      AND r.target_type = 'professor';
+  END IF;
+
   -- Only proceed if this is a professor review
   IF target_professor_id IS NULL THEN
-    RETURN NEW;
+    RETURN NULL;
   END IF;
   
   -- Calculate average sentiment score
   SELECT COALESCE(AVG(rs.overall_sentiment), 0) INTO avg_sentiment
-  FROM review_sentiments rs
-  JOIN reviews r ON rs.review_id = r.id
+  FROM public.review_sentiments rs
+  JOIN public.reviews r ON rs.review_id = r.id
   WHERE r.target_id = target_professor_id AND r.target_type = 'professor';
   
   -- Calculate sentiment distribution
@@ -728,37 +742,49 @@ BEGIN
     'negative', COUNT(*) FILTER (WHERE overall_sentiment >= 2 AND overall_sentiment < 3),
     'very_negative', COUNT(*) FILTER (WHERE overall_sentiment < 2)
   ) INTO sentiment_dist
-  FROM review_sentiments rs
-  JOIN reviews r ON rs.review_id = r.id
+  FROM public.review_sentiments rs
+  JOIN public.reviews r ON rs.review_id = r.id
   WHERE r.target_id = target_professor_id AND r.target_type = 'professor';
   
   -- Update the professor table
-  UPDATE professors
+  UPDATE public.professors
   SET 
     sentiment_score = avg_sentiment,
     sentiment_distribution = sentiment_dist,
     sentiment_updated_at = NOW()
   WHERE id = target_professor_id;
   
-  RETURN NEW;
+  RETURN NULL;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
 
 -- ============================================================================
 -- 7. CREATE TRIGGERS FOR AUTOMATIC AGGREGATION
 -- ============================================================================
 
--- Trigger to update course sentiment when review_sentiment is inserted/updated
+-- Trigger to update course sentiment when review_sentiment is inserted, updated, or deleted
 DROP TRIGGER IF EXISTS trigger_update_course_sentiment ON review_sentiments;
 CREATE TRIGGER trigger_update_course_sentiment
-  AFTER INSERT OR UPDATE ON review_sentiments
+  AFTER INSERT OR UPDATE OR DELETE ON review_sentiments
   FOR EACH ROW
   EXECUTE FUNCTION update_course_sentiment_aggregates();
 
--- Trigger to update professor sentiment when review_sentiment is inserted/updated
+DROP TRIGGER IF EXISTS trigger_delete_course_sentiment_review ON reviews;
+CREATE TRIGGER trigger_delete_course_sentiment_review
+  AFTER DELETE ON reviews
+  FOR EACH ROW
+  EXECUTE FUNCTION update_course_sentiment_aggregates();
+
+-- Trigger to update professor sentiment when review_sentiment is inserted, updated, or deleted
 DROP TRIGGER IF EXISTS trigger_update_professor_sentiment ON review_sentiments;
 CREATE TRIGGER trigger_update_professor_sentiment
-  AFTER INSERT OR UPDATE ON review_sentiments
+  AFTER INSERT OR UPDATE OR DELETE ON review_sentiments
+  FOR EACH ROW
+  EXECUTE FUNCTION update_professor_sentiment_aggregates();
+
+DROP TRIGGER IF EXISTS trigger_delete_professor_sentiment_review ON reviews;
+CREATE TRIGGER trigger_delete_professor_sentiment_review
+  AFTER DELETE ON reviews
   FOR EACH ROW
   EXECUTE FUNCTION update_professor_sentiment_aggregates();
 

@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { createClient } from '@/utils/supabase/server';
+import { z } from 'zod';
 import { extractThemes, isAIServiceConfigured } from '@/lib/ai-service';
 
 export async function POST(request: NextRequest) {
   try {
-    const { courseId, courseCode } = await request.json();
-
-    if (!courseId) {
-      return NextResponse.json(
-        { error: 'Course ID is required' },
-        { status: 400 }
-      );
+    const parsed = z.object({ courseId: z.string().uuid() })
+      .safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid course ID' }, { status: 400 });
     }
+    const { courseId } = parsed.data;
+    const supabase = await createClient();
 
     // Check if AI service is configured
     if (!isAIServiceConfigured()) {
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     if (!result.success) {
       console.error('Theme extraction error:', result.error);
       return NextResponse.json(
-        { error: result.error || 'Failed to extract themes' },
+        { error: 'Failed to extract themes' },
         { status: 500 }
       );
     }
@@ -63,9 +63,8 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Error extracting themes:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: `Internal server error: ${errorMessage}` },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }

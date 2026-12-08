@@ -10,18 +10,18 @@ async function checkDatabase() {
   console.log('🔍 Checking database status...\n');
 
   // Check professors
-  const { data: professors, error: profError } = await supabase
+  const { count: professors, error: profError } = await supabase
     .from('professors')
     .select('id', { count: 'exact', head: true });
   
   if (profError) {
     console.error('❌ Error checking professors:', profError.message);
   } else {
-    console.log(`✅ Professors: ${professors?.length || 0} records`);
+    console.log(`✅ Professors: ${professors ?? 0} records`);
   }
 
   // Check courses
-  const { data: courses, error: courseError, count } = await supabase
+  const { error: courseError, count } = await supabase
     .from('courses')
     .select('*', { count: 'exact', head: true });
   
@@ -32,11 +32,15 @@ async function checkDatabase() {
   }
 
   // Check reviews
-  const { count: reviewCount } = await supabase
+  const { count: reviewCount, error: reviewError } = await supabase
     .from('reviews')
     .select('*', { count: 'exact', head: true });
   
-  console.log(`✅ Reviews: ${reviewCount || 0} records`);
+  if (reviewError) {
+    console.error('Error checking reviews:', reviewError.message);
+  } else {
+    console.log(`✅ Reviews: ${reviewCount || 0} records`);
+  }
   
   console.log('\n✅ Database check complete!');
 }

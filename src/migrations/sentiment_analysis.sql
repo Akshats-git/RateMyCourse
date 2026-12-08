@@ -8,7 +8,7 @@
 -- Stores sentiment analysis results for each review
 
 CREATE TABLE IF NOT EXISTS review_sentiments (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   review_id UUID NOT NULL UNIQUE REFERENCES reviews(id) ON DELETE CASCADE,
   
   -- Overall sentiment analysis
@@ -134,20 +134,27 @@ DECLARE
   sentiment_dist JSONB;
   aspect_avg JSONB;
 BEGIN
-  -- Get the target course ID from the review
-  SELECT r.target_id INTO target_course_id
-  FROM reviews r
-  WHERE r.id = NEW.review_id AND r.target_type = 'course';
-  
+  IF TG_TABLE_NAME = 'reviews' THEN
+    -- A cascading sentiment delete cannot look up the already deleted review.
+    IF OLD.target_type = 'course' THEN
+      target_course_id := OLD.target_id;
+    END IF;
+  ELSE
+    SELECT r.target_id INTO target_course_id
+    FROM public.reviews r
+    WHERE r.id = CASE WHEN TG_OP = 'DELETE' THEN OLD.review_id ELSE NEW.review_id END
+      AND r.target_type = 'course';
+  END IF;
+
   -- Only proceed if this is a course review
   IF target_course_id IS NULL THEN
-    RETURN NEW;
+    RETURN NULL;
   END IF;
   
   -- Calculate average sentiment score
   SELECT COALESCE(AVG(rs.overall_sentiment), 0) INTO avg_sentiment
-  FROM review_sentiments rs
-  JOIN reviews r ON rs.review_id = r.id
+  FROM public.review_sentiments rs
+  JOIN public.reviews r ON rs.review_id = r.id
   WHERE r.target_id = target_course_id AND r.target_type = 'course';
   
   -- Calculate sentiment distribution
@@ -158,21 +165,21 @@ BEGIN
     'negative', COUNT(*) FILTER (WHERE overall_sentiment >= 2 AND overall_sentiment < 3),
     'very_negative', COUNT(*) FILTER (WHERE overall_sentiment < 2)
   ) INTO sentiment_dist
-  FROM review_sentiments rs
-  JOIN reviews r ON rs.review_id = r.id
+  FROM public.review_sentiments rs
+  JOIN public.reviews r ON rs.review_id = r.id
   WHERE r.target_id = target_course_id AND r.target_type = 'course';
   
   -- Update the course table
-  UPDATE courses
+  UPDATE public.courses
   SET 
     sentiment_score = avg_sentiment,
     sentiment_distribution = sentiment_dist,
     sentiment_updated_at = NOW()
   WHERE id = target_course_id;
   
-  RETURN NEW;
+  RETURN NULL;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
 
 -- ============================================================================
 -- 6. CREATE FUNCTION TO UPDATE PROFESSOR SENTIMENT AGGREGATES
@@ -185,20 +192,27 @@ DECLARE
   avg_sentiment NUMERIC;
   sentiment_dist JSONB;
 BEGIN
-  -- Get the target professor ID from the review
-  SELECT r.target_id INTO target_professor_id
-  FROM reviews r
-  WHERE r.id = NEW.review_id AND r.target_type = 'professor';
-  
+  IF TG_TABLE_NAME = 'reviews' THEN
+    -- A cascading sentiment delete cannot look up the already deleted review.
+    IF OLD.target_type = 'professor' THEN
+      target_professor_id := OLD.target_id;
+    END IF;
+  ELSE
+    SELECT r.target_id INTO target_professor_id
+    FROM public.reviews r
+    WHERE r.id = CASE WHEN TG_OP = 'DELETE' THEN OLD.review_id ELSE NEW.review_id END
+      AND r.target_type = 'professor';
+  END IF;
+
   -- Only proceed if this is a professor review
   IF target_professor_id IS NULL THEN
-    RETURN NEW;
+    RETURN NULL;
   END IF;
   
   -- Calculate average sentiment score
   SELECT COALESCE(AVG(rs.overall_sentiment), 0) INTO avg_sentiment
-  FROM review_sentiments rs
-  JOIN reviews r ON rs.review_id = r.id
+  FROM public.review_sentiments rs
+  JOIN public.reviews r ON rs.review_id = r.id
   WHERE r.target_id = target_professor_id AND r.target_type = 'professor';
   
   -- Calculate sentiment distribution
@@ -209,37 +223,49 @@ BEGIN
     'negative', COUNT(*) FILTER (WHERE overall_sentiment >= 2 AND overall_sentiment < 3),
     'very_negative', COUNT(*) FILTER (WHERE overall_sentiment < 2)
   ) INTO sentiment_dist
-  FROM review_sentiments rs
-  JOIN reviews r ON rs.review_id = r.id
+  FROM public.review_sentiments rs
+  JOIN public.reviews r ON rs.review_id = r.id
   WHERE r.target_id = target_professor_id AND r.target_type = 'professor';
   
   -- Update the professor table
-  UPDATE professors
+  UPDATE public.professors
   SET 
     sentiment_score = avg_sentiment,
     sentiment_distribution = sentiment_dist,
     sentiment_updated_at = NOW()
   WHERE id = target_professor_id;
   
-  RETURN NEW;
+  RETURN NULL;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp;
 
 -- ============================================================================
 -- 7. CREATE TRIGGERS FOR AUTOMATIC AGGREGATION
 -- ============================================================================
 
--- Trigger to update course sentiment when review_sentiment is inserted/updated
+-- Trigger to update course sentiment when review_sentiment is inserted, updated, or deleted
 DROP TRIGGER IF EXISTS trigger_update_course_sentiment ON review_sentiments;
 CREATE TRIGGER trigger_update_course_sentiment
-  AFTER INSERT OR UPDATE ON review_sentiments
+  AFTER INSERT OR UPDATE OR DELETE ON review_sentiments
   FOR EACH ROW
   EXECUTE FUNCTION update_course_sentiment_aggregates();
 
--- Trigger to update professor sentiment when review_sentiment is inserted/updated
+DROP TRIGGER IF EXISTS trigger_delete_course_sentiment_review ON reviews;
+CREATE TRIGGER trigger_delete_course_sentiment_review
+  AFTER DELETE ON reviews
+  FOR EACH ROW
+  EXECUTE FUNCTION update_course_sentiment_aggregates();
+
+-- Trigger to update professor sentiment when review_sentiment is inserted, updated, or deleted
 DROP TRIGGER IF EXISTS trigger_update_professor_sentiment ON review_sentiments;
 CREATE TRIGGER trigger_update_professor_sentiment
-  AFTER INSERT OR UPDATE ON review_sentiments
+  AFTER INSERT OR UPDATE OR DELETE ON review_sentiments
+  FOR EACH ROW
+  EXECUTE FUNCTION update_professor_sentiment_aggregates();
+
+DROP TRIGGER IF EXISTS trigger_delete_professor_sentiment_review ON reviews;
+CREATE TRIGGER trigger_delete_professor_sentiment_review
+  AFTER DELETE ON reviews
   FOR EACH ROW
   EXECUTE FUNCTION update_professor_sentiment_aggregates();
 

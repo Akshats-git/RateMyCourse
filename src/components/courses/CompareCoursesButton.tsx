@@ -1,18 +1,13 @@
 'use client';
 
+import toast from 'react-hot-toast';
+import { COMPARISON_LIST_UPDATED, getComparisonList } from '@/lib/comparisonStorage';
+
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Scale, ArrowRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
-
-const STORAGE_KEY = 'course_comparison_list';
-
-const getComparisonList = (): string[] => {
-  if (typeof window === 'undefined') return [];
-  const stored = localStorage.getItem(STORAGE_KEY);
-  return stored ? JSON.parse(stored) : [];
-};
 
 export default function CompareCoursesButton() {
   const [comparisonCount, setComparisonCount] = useState(0);
@@ -25,8 +20,8 @@ export default function CompareCoursesButton() {
     };
 
     updateState();
-    window.addEventListener('comparison-list-updated', updateState);
-    return () => window.removeEventListener('comparison-list-updated', updateState);
+    window.addEventListener(COMPARISON_LIST_UPDATED, updateState);
+    return () => window.removeEventListener(COMPARISON_LIST_UPDATED, updateState);
   }, []);
 
   const handleClick = () => {
@@ -34,7 +29,7 @@ export default function CompareCoursesButton() {
     if (list.length === 0) {
       router.push('/courses/compare');
     } else if (list.length < 2) {
-      alert('Please add at least one more course to start comparing.');
+      toast.error('Please add at least one more course to start comparing.');
     } else {
       router.push(`/courses/compare?courses=${list.join(',')}`);
     }

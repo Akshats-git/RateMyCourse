@@ -65,9 +65,9 @@ export default function ComparisonTable({ courses }: ComparisonTableProps) {
       icon: Zap,
       render: (course: Course) => (
         <div className="flex items-center gap-2">
-          <StarRating rating={course.overall_rating} size="small" />
+          <StarRating rating={course.overall_rating ?? 0} size="small" />
           <span className="text-sm font-bold">
-            {course.overall_rating.toFixed(1)}
+            {course.overall_rating?.toFixed(1) ?? '—'}
           </span>
         </div>
       ),
@@ -79,7 +79,7 @@ export default function ComparisonTable({ courses }: ComparisonTableProps) {
         <div className="flex items-center gap-2">
           <DifficultyBadge difficulty={course.difficulty_rating} showText />
           <span className="text-sm font-semibold">
-            {course.difficulty_rating.toFixed(1)}/5
+            {course.difficulty_rating?.toFixed(1) ?? '—'}/5
           </span>
         </div>
       ),
@@ -96,7 +96,7 @@ export default function ComparisonTable({ courses }: ComparisonTableProps) {
             />
           </div>
           <span className="text-sm font-semibold min-w-[3rem] text-right">
-            {course.workload_rating.toFixed(1)}/5
+            {course.workload_rating?.toFixed(1) ?? '—'}/5
           </span>
         </div>
       ),

@@ -184,7 +184,7 @@ export default function ItemList({
     // Sort by the click-order array from filters
     if (type === 'course' && filters.departments.length > 1) {
       // Use toSorted() to create a new array, ensuring stability
-      const sorted = filtered.toSorted((a, b) => {
+      const sorted = [...filtered].sort((a, b) => {
         // Map full department name (on item) to department ID (in filter array)
         const deptIdA = departmentProperties.find(dp => dp.name === a.department)?.id;
         const deptIdB = departmentProperties.find(dp => dp.name === b.department)?.id;

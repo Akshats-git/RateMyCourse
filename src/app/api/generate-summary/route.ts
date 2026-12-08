@@ -1,18 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { createClient } from '@/utils/supabase/server';
+import { z } from 'zod';
 import { generateSummary, isAIServiceConfigured } from '@/lib/ai-service';
+
+const requestSchema = z.object({
+  courseId: z.string().uuid(),
+  courseCode: z.string().trim().min(1).max(32).regex(/^[A-Za-z0-9 .-]+$/).optional(),
+  courseTitle: z.string().trim().min(1).max(200).regex(/^[^\x00-\x1f\x7f]+$/).optional(),
+});
 
 export async function POST(request: NextRequest) {
   try {
-    const { courseId, courseCode, courseTitle } = await request.json();
-    const safeCourseTitle = courseTitle || courseCode || 'this course';
-
-    if (!courseId) {
-      return NextResponse.json(
-        { error: 'Course ID is required' },
-        { status: 400 }
-      );
+    const parsed = requestSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid course details' }, { status: 400 });
     }
+
+    const { courseId, courseCode, courseTitle } = parsed.data;
+    const supabase = await createClient();
 
     // Check if AI service is configured
     if (!isAIServiceConfigured()) {
@@ -44,19 +49,17 @@ export async function POST(request: NextRequest) {
 
     const result = await generateSummary(
       safeReviews,
-      { title: safeCourseTitle, code: courseCode },
+      { title: courseTitle, code: courseCode },
       'course'
     );
 
     if (!result.success) {
       console.error('Summary generation error:', result.error);
       return NextResponse.json(
-        { error: result.error || 'Failed to generate summary' },
+        { error: 'Failed to generate summary' },
         { status: 500 }
       );
     }
-
-    console.log('Generated summary length:', result.data?.length);
 
     return NextResponse.json({
       summary: result.data,

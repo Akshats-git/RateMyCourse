@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { preprocessComment } from '@/lib/sentiment-comment';
+import { z } from 'zod';
 import { SENTIMENT_CONFIG } from '@/lib/sentiment-config';
 import { analyzeSentiment, isAIServiceConfigured } from '@/lib/ai-service';
 
-interface BatchAnalysisRequest {
-  limit?: number;
-  targetType?: 'course' | 'professor';
-  reviewIds?: string[];
-}
+const batchSchema = z.object({
+  limit: z.number().int().min(1).max(50).default(50),
+  targetType: z.enum(['course', 'professor']).optional(),
+  reviewIds: z.array(z.string().uuid()).max(50).optional(),
+});
 
 /**
  * Store sentiment result
@@ -41,15 +43,11 @@ async function storeSentiment(reviewId: string, result: any): Promise<void> {
  */
 export async function POST(request: Request) {
   try {
-    const body: BatchAnalysisRequest = await request.json();
-    const { limit = 50, targetType, reviewIds } = body;
-
-    const maxLimit = 100;
-    const parsedLimit = Number(limit);
-    const integerLimit = Number.isFinite(parsedLimit)
-      ? Math.floor(parsedLimit)
-      : 50;
-    const safeLimit = Math.min(maxLimit, Math.max(1, integerLimit));
+    const parsed = batchSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid batch request' }, { status: 400 });
+    }
+    const { limit: safeLimit, targetType, reviewIds } = parsed.data;
 
     // Check if AI service is configured
     if (!isAIServiceConfigured()) {
@@ -133,14 +131,15 @@ export async function POST(request: Request) {
     for (const review of reviewsToProcess) {
       try {
         // Validate comment
-        if (!review.comment || review.comment.length < SENTIMENT_CONFIG.preprocessing.minCommentLength) {
+        const { preprocessed } = preprocessComment(review.comment);
+        if (!preprocessed) {
           results.skipped++;
           continue;
         }
 
         // Analyze sentiment using centralized AI service
         const aiResult = await analyzeSentiment(
-          review.comment,
+          preprocessed,
           review.target_type
         );
 

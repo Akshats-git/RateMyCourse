@@ -111,10 +111,7 @@ export default function CoursePage({ params }: { params: { courseId: string } })
         <div className="lg:col-span-4">
           <div className="lg:sticky lg:top-8 space-y-6">
             {courseUUID && (
-              <CourseKeyThemes 
-                courseId={courseUUID} 
-                courseCode={course.code}
-              />
+              <CourseKeyThemes courseId={courseUUID} />
             )}
             
             <AddToComparison course={course} />
