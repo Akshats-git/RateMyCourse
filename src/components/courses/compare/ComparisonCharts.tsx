@@ -17,6 +17,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
+import departmentProperties from '@/constants/department';
 
 interface ComparisonChartsProps {
   courses: Course[];
@@ -26,6 +27,11 @@ export default function ComparisonCharts({ courses }: ComparisonChartsProps) {
   if (courses.length === 0) {
     return null;
   }
+
+  const getDepartmentColor = (department: string) => {
+    const dept = departmentProperties.find((d) => d.name === department);
+    return dept?.color || '#718096';
+  };
 
   // Color palette for courses
   const colors = [
@@ -39,21 +45,21 @@ export default function ComparisonCharts({ courses }: ComparisonChartsProps) {
   const ratingsData = [
     {
       metric: 'Overall',
-      ...courses.reduce((acc, course) => {
+      ...courses.reduce((acc, course, idx) => {
         acc[course.code] = course.overall_rating;
         return acc;
       }, {} as Record<string, number>),
     },
     {
       metric: 'Difficulty',
-      ...courses.reduce((acc, course) => {
+      ...courses.reduce((acc, course, idx) => {
         acc[course.code] = course.difficulty_rating;
         return acc;
       }, {} as Record<string, number>),
     },
     {
       metric: 'Workload',
-      ...courses.reduce((acc, course) => {
+      ...courses.reduce((acc, course, idx) => {
         acc[course.code] = course.workload_rating;
         return acc;
       }, {} as Record<string, number>),
@@ -61,16 +67,14 @@ export default function ComparisonCharts({ courses }: ComparisonChartsProps) {
   ];
 
   // Data for Radar Chart
-  const radarData = [
-    ...ratingsData,
-    {
-      metric: 'Reviews (10 per point)',
-      ...Object.fromEntries(courses.map((course) => [
-        course.code,
-        Math.min(course.review_count / 10, 5),
-      ])),
-    },
-  ];
+  const radarData = courses.map((course, idx) => ({
+    course: course.code,
+    overall: course.overall_rating,
+    difficulty: course.difficulty_rating,
+    workload: course.workload_rating,
+    reviews: Math.min(course.review_count / 10, 5), // Normalize reviews to 0-5 scale
+    fill: colors[idx % colors.length],
+  }));
 
   // Data for Credits Comparison
   const creditsData = courses.map((course, idx) => ({
@@ -142,7 +146,7 @@ export default function ComparisonCharts({ courses }: ComparisonChartsProps) {
               <RadarChart data={radarData}>
                 <PolarGrid className="stroke-muted" />
                 <PolarAngleAxis
-                  dataKey="metric"
+                  dataKey="course"
                   tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
                 />
                 <PolarRadiusAxis
@@ -161,7 +165,7 @@ export default function ComparisonCharts({ courses }: ComparisonChartsProps) {
                   <Radar
                     key={course.id}
                     name={course.code}
-                    dataKey={course.code}
+                    dataKey="overall"
                     stroke={colors[idx % colors.length]}
                     fill={colors[idx % colors.length]}
                     fillOpacity={0.3}

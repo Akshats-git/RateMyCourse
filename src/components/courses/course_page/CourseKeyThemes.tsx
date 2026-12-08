@@ -7,6 +7,7 @@ import { Loader2, Tags, TrendingUp } from 'lucide-react';
 
 interface CourseKeyThemesProps {
   courseId: string;
+  courseCode: string;
 }
 
 interface Theme {
@@ -15,7 +16,7 @@ interface Theme {
   sentiment: 'positive' | 'negative' | 'neutral';
 }
 
-export default function CourseKeyThemes({ courseId }: CourseKeyThemesProps) {
+export default function CourseKeyThemes({ courseId, courseCode }: CourseKeyThemesProps) {
   const [themes, setThemes] = useState<Theme[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,17 +27,24 @@ export default function CourseKeyThemes({ courseId }: CourseKeyThemesProps) {
         setIsLoading(true);
         setError(null);
 
+        console.log('Fetching themes for courseId:', courseId, 'courseCode:', courseCode);
 
         const response = await fetch('/api/extract-themes', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ courseId }),
+          body: JSON.stringify({ courseId, courseCode }),
         });
 
         const data = await response.json();
-
+        
+        console.log('Theme extraction response:', {
+          ok: response.ok,
+          status: response.status,
+          data: data,
+          themesCount: data.themes?.length || 0
+        });
 
         if (!response.ok) {
           throw new Error(data.error || 'Failed to extract themes');
@@ -54,7 +62,7 @@ export default function CourseKeyThemes({ courseId }: CourseKeyThemesProps) {
     if (courseId) {
       fetchKeyThemes();
     }
-  }, [courseId]);
+  }, [courseId, courseCode]);
 
   const getBadgeVariant = (sentiment: string) => {
     switch (sentiment) {

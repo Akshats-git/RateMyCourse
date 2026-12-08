@@ -34,13 +34,11 @@ export async function callGeminiAPI(
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${geminiApiKey}`,
         {
           method: 'POST',
-          signal: AbortSignal.timeout(15_000),
           headers: {
             'Content-Type': 'application/json',
-            'x-goog-api-key': geminiApiKey,
           },
           body: JSON.stringify({
             contents: [
@@ -60,7 +58,8 @@ export async function callGeminiAPI(
       );
 
       if (!response.ok) {
-        throw new Error(`Gemini API error: ${response.status}`);
+        const errorText = await response.text();
+        throw new Error(`Gemini API error: ${response.status} - ${errorText.substring(0, 200)}`);
       }
 
       const data = await response.json();

@@ -1,8 +1,5 @@
 'use client';
 
-import toast from 'react-hot-toast';
-import { COMPARISON_LIST_UPDATED, getComparisonList, setComparisonList } from '@/lib/comparisonStorage';
-
 import { useState, useEffect } from 'react';
 import { Course } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -14,6 +11,20 @@ interface AddToComparisonProps {
   course: Course;
 }
 
+const STORAGE_KEY = 'course_comparison_list';
+
+const getComparisonList = (): string[] => {
+  if (typeof window === 'undefined') return [];
+  const stored = localStorage.getItem(STORAGE_KEY);
+  return stored ? JSON.parse(stored) : [];
+};
+
+const setComparisonList = (courseIds: string[]) => {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(courseIds));
+  window.dispatchEvent(new Event('comparison-list-updated'));
+};
+
 export default function AddToComparison({ course }: AddToComparisonProps) {
   const [isInComparison, setIsInComparison] = useState(false);
   const [comparisonCount, setComparisonCount] = useState(0);
@@ -22,20 +33,19 @@ export default function AddToComparison({ course }: AddToComparisonProps) {
   useEffect(() => {
     const updateState = () => {
       const list = getComparisonList();
-      setIsInComparison(list.includes(course.id.toLowerCase()));
+      setIsInComparison(list.includes(course.id));
       setComparisonCount(list.length);
     };
 
     updateState();
-    window.addEventListener(COMPARISON_LIST_UPDATED, updateState);
-    return () => window.removeEventListener(COMPARISON_LIST_UPDATED, updateState);
+    window.addEventListener('comparison-list-updated', updateState);
+    return () => window.removeEventListener('comparison-list-updated', updateState);
   }, [course.id]);
 
   const handleAddToComparison = () => {
     const list = getComparisonList();
-    if (list.includes(course.id.toLowerCase())) return;
     if (list.length >= 4) {
-      toast.error('You can only compare up to 4 courses at a time. Please remove a course first.');
+      alert('You can only compare up to 4 courses at a time. Please remove a course first.');
       return;
     }
     setComparisonList([...list, course.id]);
@@ -43,13 +53,13 @@ export default function AddToComparison({ course }: AddToComparisonProps) {
 
   const handleRemoveFromComparison = () => {
     const list = getComparisonList();
-    setComparisonList(list.filter((id) => id !== course.id.toLowerCase()));
+    setComparisonList(list.filter((id) => id !== course.id));
   };
 
   const handleGoToComparison = () => {
     const list = getComparisonList();
     if (list.length < 2) {
-      toast.error('Please add at least one more course to start comparing.');
+      alert('Please add at least one more course to start comparing.');
       return;
     }
     router.push(`/courses/compare?courses=${list.join(',')}`);

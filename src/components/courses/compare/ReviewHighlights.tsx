@@ -26,7 +26,6 @@ export default function ReviewHighlights({ courses }: ReviewHighlightsProps) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const controller = new AbortController();
     const fetchReviews = async () => {
       if (courses.length === 0) {
         setLoading(false);
@@ -40,14 +39,10 @@ export default function ReviewHighlights({ courses }: ReviewHighlightsProps) {
       const { data: courseUUIDs, error: uuidError } = await supabase
         .from('courses')
         .select('id, code')
-        .in('code', courses.map((c) => c.code.toUpperCase()))
-        .abortSignal(controller.signal);
-
-      if (controller.signal.aborted) return;
+        .in('code', courses.map((c) => c.code.toUpperCase()));
 
       if (uuidError) {
         console.error('Error fetching course UUIDs:', uuidError);
-        setReviewsData({});
         setLoading(false);
         return;
       }
@@ -55,13 +50,13 @@ export default function ReviewHighlights({ courses }: ReviewHighlightsProps) {
       // Create a map of course code to UUID
       const codeToUUID: Record<string, string> = {};
       courseUUIDs?.forEach((c) => {
-        codeToUUID[c.code.toUpperCase()] = c.id;
+        codeToUUID[c.code] = c.id;
       });
 
       // Fetch reviews for each course UUID
-      await Promise.all(courses.map(async (course) => {
+      for (const course of courses) {
         const uuid = codeToUUID[course.code.toUpperCase()];
-        if (!uuid) return;
+        if (!uuid) continue;
 
         const { data, error } = await supabase
           .from('reviews')
@@ -70,24 +65,18 @@ export default function ReviewHighlights({ courses }: ReviewHighlightsProps) {
           .eq('target_type', 'course')
           .not('comment', 'is', null)
           .order('created_at', { ascending: false })
-          .limit(10)
-          .abortSignal(controller.signal);
+          .limit(10);
 
-        if (controller.signal.aborted) return;
-        if (error) {
-          console.error('Error fetching course reviews:', error);
-        } else if (data) {
+        if (!error && data) {
           reviewsByUUID[course.id] = data;
         }
-      }));
+      }
 
-      if (controller.signal.aborted) return;
       setReviewsData(reviewsByUUID);
       setLoading(false);
     };
 
-    void fetchReviews();
-    return () => controller.abort();
+    fetchReviews();
   }, [courses]);
 
   const analyzeReviews = (reviews: Review[]) => {
