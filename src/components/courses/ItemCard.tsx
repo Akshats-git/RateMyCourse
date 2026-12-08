@@ -92,14 +92,14 @@ export default function ItemCard({ item, className, type }: ItemCardProps) {
   ];
 
   return (
-    <Link href={link} className="block w-full group">
-      <Card
-        className={`h-full overflow-hidden transition-all duration-300 border border-border/60 bg-card/40 backdrop-blur-sm hover:border-primary/50 hover:bg-card/60 hover:shadow-xl hover:shadow-primary/5 ${
+    <Card
+        className={`relative group h-full overflow-hidden transition-all duration-300 border border-border/60 bg-card/40 backdrop-blur-sm hover:border-primary/50 hover:bg-card/60 hover:shadow-xl hover:shadow-primary/5 ${
           isHovered ? 'scale-[1.02]' : 'scale-100'
         } ${className || ''}`}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
+        <Link href={link} className="block after:absolute after:inset-0">
         {/* Department color accent bar */}
         <div
           className="transition-all duration-300 h-1"
@@ -183,11 +183,14 @@ export default function ItemCard({ item, className, type }: ItemCardProps) {
             )}
           </div>
         </CardContent>
+        </Link>
 
         <CardFooter className="px-4 py-3 bg-background/40 backdrop-blur-sm border-t border-border/40 flex justify-between items-center group-hover:bg-primary/5 transition-all duration-300">
           {type === 'course' ? (
             <>
-              <CompareButton course={item as Course} />
+              <div className="relative z-10">
+                <CompareButton course={item as Course} />
+              </div>
               <div className="flex items-center gap-2">
                 <div className="text-xs font-bold font-mono tracking-wide text-primary">
                   View Details
@@ -208,7 +211,6 @@ export default function ItemCard({ item, className, type }: ItemCardProps) {
             </>
           )}
         </CardFooter>
-      </Card>
-    </Link>
+    </Card>
   );
 }
