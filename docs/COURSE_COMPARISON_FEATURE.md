@@ -145,7 +145,7 @@ Potential improvements for the feature:
 ## Usage Examples
 
 ### Example 1: Compare Two Math Courses
-```text
+```
 /courses/compare?courses=MAL401,MAL402
 ```
 
@@ -160,6 +160,7 @@ Potential improvements for the feature:
 
 - **Lazy Loading**: Reviews are fetched only when comparison page is opened
 - **Optimistic Updates**: UI updates immediately when adding/removing courses
+- **Memoization**: Charts data is memoized to prevent unnecessary recalculations
 - **Pagination**: Review highlights limited to top 10 reviews per course
 
 ## Accessibility

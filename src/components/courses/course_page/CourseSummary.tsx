@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -19,14 +19,13 @@ export default function CourseSummary({ courseId, courseCode, courseTitle }: Cou
   const [hasReviews, setHasReviews] = useState(true);
   const [reviewCount, setReviewCount] = useState(0);
 
-  const generateSummary = useCallback(async (signal?: AbortSignal) => {
-    setIsLoading(true);
+  const generateSummary = async () => {
+    setIsLoading(false);
     setError(null);
 
     try {
       const response = await fetch('/api/generate-summary', {
         method: 'POST',
-        signal,
         headers: {
           'Content-Type': 'application/json',
         },
@@ -43,24 +42,21 @@ export default function CourseSummary({ courseId, courseCode, courseTitle }: Cou
         throw new Error(data.error || 'Failed to generate summary');
       }
 
-      if (signal?.aborted) return;
       setSummary(data.summary);
       setHasReviews(data.hasReviews);
       setReviewCount(data.reviewCount || 0);
     } catch (err) {
-      if (signal?.aborted) return;
       console.error('Error generating summary:', err);
       setError(err instanceof Error ? err.message : 'Failed to generate summary');
     } finally {
-      if (!signal?.aborted) setIsLoading(false);
+      setIsLoading(false);
     }
-  }, [courseId, courseCode, courseTitle]);
+  };
 
   useEffect(() => {
-    const controller = new AbortController();
-    void generateSummary(controller.signal);
-    return () => controller.abort();
-  }, [generateSummary]);
+    // Auto-generate summary on mount
+    generateSummary();
+  }, [courseId]);
 
   return (
     <Card className="border-border/60 bg-gradient-to-br from-primary/5 to-background backdrop-blur-sm">
@@ -73,7 +69,7 @@ export default function CourseSummary({ courseId, courseCode, courseTitle }: Cou
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void generateSummary()}
+            onClick={generateSummary}
             disabled={isLoading}
             className="font-mono"
           >
@@ -129,9 +125,9 @@ export default function CourseSummary({ courseId, courseCode, courseTitle }: Cou
                 // Check if it's a bullet point
                 if (paragraph.trim().startsWith('-') || paragraph.trim().startsWith('•')) {
                   return (
-                    <p key={idx} className="text-sm ml-4 mb-1">
+                    <li key={idx} className="text-sm ml-4 mb-1">
                       {paragraph.replace(/^[-•]\s*/, '')}
-                    </p>
+                    </li>
                   );
                 }
                 // Regular paragraph
@@ -158,7 +154,7 @@ export default function CourseSummary({ courseId, courseCode, courseTitle }: Cou
         ) : (
           <div className="text-center py-8 text-muted-foreground">
             <Sparkles className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p>Click "Refresh" to analyze student reviews</p>
+            <p>Click "Generate Summary" to analyze student reviews</p>
           </div>
         )}
       </CardContent>

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Course } from '@/types';
+import { useCourses } from '@/hooks/useCourses';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -16,22 +17,22 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { ChevronsUpDown, Plus, X } from 'lucide-react';
+import { Check, ChevronsUpDown, Plus, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
 interface CourseSelectorProps {
-  courses: Course[];
   selectedCourses: Course[];
   onCoursesChange: (courses: Course[]) => void;
   maxCourses?: number;
 }
 
 export default function CourseSelector({
-  courses,
   selectedCourses,
   onCoursesChange,
   maxCourses = 4,
 }: CourseSelectorProps) {
+  const { courses } = useCourses();
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -66,8 +67,6 @@ export default function CourseSelector({
               <span className="text-muted-foreground">•</span>
               <span className="max-w-[200px] truncate">{course.title}</span>
               <button
-                type="button"
-                aria-label={"Remove " + course.code + " from comparison"}
                 onClick={() => handleRemoveCourse(course.id)}
                 className="ml-1 hover:text-destructive transition-colors"
               >
@@ -131,7 +130,7 @@ export default function CourseSelector({
                           <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <span>{course.department}</span>
                             <span>•</span>
-                            <span>⭐ {course.overall_rating?.toFixed(1) ?? '—'}</span>
+                            <span>⭐ {course.overall_rating.toFixed(1)}</span>
                           </div>
                         </div>
                       </CommandItem>

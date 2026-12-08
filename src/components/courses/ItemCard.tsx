@@ -92,8 +92,9 @@ export default function ItemCard({ item, className, type }: ItemCardProps) {
   ];
 
   return (
-    <Card
-        className={`relative group h-full overflow-hidden transition-all duration-300 border border-border/60 bg-card/40 backdrop-blur-sm hover:border-primary/50 hover:bg-card/60 hover:shadow-xl hover:shadow-primary/5 ${
+    <Link href={link} className="block w-full group">
+      <Card
+        className={`h-full overflow-hidden transition-all duration-300 border border-border/60 bg-card/40 backdrop-blur-sm hover:border-primary/50 hover:bg-card/60 hover:shadow-xl hover:shadow-primary/5 ${
           isHovered ? 'scale-[1.02]' : 'scale-100'
         } ${className || ''}`}
         onMouseEnter={() => setIsHovered(true)}
@@ -183,27 +184,31 @@ export default function ItemCard({ item, className, type }: ItemCardProps) {
           </div>
         </CardContent>
 
-        <CardFooter className="px-4 py-3 bg-background/40 border-t border-border/40 flex justify-between items-center group-hover:bg-primary/5 transition-all duration-300">
-          {type === 'course' && (
-            <div className="relative z-10">
+        <CardFooter className="px-4 py-3 bg-background/40 backdrop-blur-sm border-t border-border/40 flex justify-between items-center group-hover:bg-primary/5 transition-all duration-300">
+          {type === 'course' ? (
+            <>
               <CompareButton course={item as Course} />
-            </div>
+              <div className="flex items-center gap-2">
+                <div className="text-xs font-bold font-mono tracking-wide text-primary">
+                  View Details
+                </div>
+                <div className="p-1.5 rounded-md bg-primary/10 group-hover:bg-primary/20 group-hover:translate-x-1 transition-all duration-300">
+                  <ChevronRight className="h-3.5 w-3.5 text-primary" />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-xs font-bold font-mono tracking-wide text-primary">
+                View Details
+              </div>
+              <div className="p-1.5 rounded-md bg-primary/10 group-hover:bg-primary/20 group-hover:translate-x-1 transition-all duration-300">
+                <ChevronRight className="h-3.5 w-3.5 text-primary" />
+              </div>
+            </>
           )}
-          <Link
-            href={link}
-            className={
-              'flex items-center gap-2 after:absolute after:inset-0 ' +
-              (type === 'course' ? '' : 'w-full justify-between')
-            }
-          >
-            <span className="text-xs font-bold font-mono tracking-wide text-primary">
-              View Details
-            </span>
-            <div className="p-1.5 rounded-md bg-primary/10 group-hover:bg-primary/20 group-hover:translate-x-1 transition-all duration-300">
-              <ChevronRight className="h-3.5 w-3.5 text-primary" />
-            </div>
-          </Link>
         </CardFooter>
-    </Card>
+      </Card>
+    </Link>
   );
 }

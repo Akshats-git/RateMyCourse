@@ -1,7 +1,6 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
-import { normalizeCourseIds } from '@/lib/comparisonStorage';
+import { useState, useEffect } from 'react';
 import { Course } from '@/types';
 import CourseSelector from '@/components/courses/compare/CourseSelector';
 import ComparisonTable from '@/components/courses/compare/ComparisonTable';
@@ -13,24 +12,23 @@ import { Scale, Sparkles, Info } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useCourses } from '@/hooks/useCourses';
 
-function CompareCourses() {
+export default function CourseComparisonPage() {
   const [selectedCourses, setSelectedCourses] = useState<Course[]>([]);
   const searchParams = useSearchParams();
   const { courses, isLoading } = useCourses();
 
   // Load courses from URL parameters on mount
-  const courseQuery = searchParams?.get('courses');
-
   useEffect(() => {
-    if (isLoading) return;
-    const courseIds = normalizeCourseIds(courseQuery?.split(','));
-    const coursesById = new Map(courses.map((course) => [course.id.toLowerCase(), course]));
-    const preselectedCourses = courseIds.flatMap((id) => {
-      const course = coursesById.get(id);
-      return course ? [course] : [];
-    });
-    setSelectedCourses(preselectedCourses);
-  }, [courseQuery, courses, isLoading]);
+    if (!isLoading && courses.length > 0 && searchParams) {
+      const courseIds = searchParams.get('courses')?.split(',') || [];
+      if (courseIds.length > 0) {
+        const preselectedCourses = courses.filter((c) =>
+          courseIds.includes(c.id)
+        );
+        setSelectedCourses(preselectedCourses.slice(0, 4));
+      }
+    }
+  }, [searchParams, courses, isLoading]);
 
   const handleCoursesChange = (courses: Course[]) => {
     setSelectedCourses(courses);
@@ -102,7 +100,6 @@ function CompareCourses() {
               )}
             </div>
             <CourseSelector
-              courses={courses}
               selectedCourses={selectedCourses}
               onCoursesChange={handleCoursesChange}
               maxCourses={4}
@@ -156,13 +153,5 @@ function CompareCourses() {
         </div>
       </div>
     </div>
-  );
-}
-
-export default function CourseComparisonPage() {
-  return (
-    <Suspense fallback={<p role="status">Loading course comparison…</p>}>
-      <CompareCourses />
-    </Suspense>
   );
 }

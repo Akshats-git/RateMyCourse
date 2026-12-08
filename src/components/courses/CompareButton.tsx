@@ -1,8 +1,5 @@
 'use client';
 
-import toast from 'react-hot-toast';
-import { COMPARISON_LIST_UPDATED, getComparisonList, setComparisonList } from '@/lib/comparisonStorage';
-
 import { useState, useEffect } from 'react';
 import { Course } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -22,18 +19,36 @@ interface CompareButtonProps {
   course: Course;
 }
 
+// Global state for comparison (using localStorage)
+const STORAGE_KEY = 'course_comparison_list';
+
+const getComparisonList = (): string[] => {
+  if (typeof window === 'undefined') return [];
+  const stored = localStorage.getItem(STORAGE_KEY);
+  return stored ? JSON.parse(stored) : [];
+};
+
+const setComparisonList = (courseIds: string[]) => {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(courseIds));
+  // Dispatch custom event to notify other components
+  window.dispatchEvent(new Event('comparison-list-updated'));
+};
+
 export function CompareButton({ course }: CompareButtonProps) {
   const [isInComparison, setIsInComparison] = useState(false);
+  const [comparisonCount, setComparisonCount] = useState(0);
 
   useEffect(() => {
     const updateState = () => {
       const list = getComparisonList();
-      setIsInComparison(list.includes(course.id.toLowerCase()));
+      setIsInComparison(list.includes(course.id));
+      setComparisonCount(list.length);
     };
 
     updateState();
-    window.addEventListener(COMPARISON_LIST_UPDATED, updateState);
-    return () => window.removeEventListener(COMPARISON_LIST_UPDATED, updateState);
+    window.addEventListener('comparison-list-updated', updateState);
+    return () => window.removeEventListener('comparison-list-updated', updateState);
   }, [course.id]);
 
   const toggleComparison = (e: React.MouseEvent) => {
@@ -41,11 +56,11 @@ export function CompareButton({ course }: CompareButtonProps) {
     e.stopPropagation();
 
     const list = getComparisonList();
-    if (list.includes(course.id.toLowerCase())) {
-      setComparisonList(list.filter((id) => id !== course.id.toLowerCase()));
+    if (isInComparison) {
+      setComparisonList(list.filter((id) => id !== course.id));
     } else {
       if (list.length >= 4) {
-        toast.error('You can only compare up to 4 courses at a time');
+        alert('You can only compare up to 4 courses at a time');
         return;
       }
       setComparisonList([...list, course.id]);
@@ -86,15 +101,15 @@ export function ComparisonFloatingButton({ courses }: { courses: Course[] }) {
     };
 
     updateState();
-    window.addEventListener(COMPARISON_LIST_UPDATED, updateState);
-    return () => window.removeEventListener(COMPARISON_LIST_UPDATED, updateState);
+    window.addEventListener('comparison-list-updated', updateState);
+    return () => window.removeEventListener('comparison-list-updated', updateState);
   }, []);
 
-  const selectedCourses = courses.filter((c) => comparisonList.includes(c.id.toLowerCase()));
+  const selectedCourses = courses.filter((c) => comparisonList.includes(c.id));
 
   const handleRemoveCourse = (courseId: string) => {
     const list = getComparisonList();
-    setComparisonList(list.filter((id) => id !== courseId.toLowerCase()));
+    setComparisonList(list.filter((id) => id !== courseId));
   };
 
   const handleClearAll = () => {
@@ -103,7 +118,7 @@ export function ComparisonFloatingButton({ courses }: { courses: Course[] }) {
 
   const handleCompare = () => {
     if (comparisonList.length < 2) {
-      toast.error('Please select at least 2 courses to compare');
+      alert('Please select at least 2 courses to compare');
       return;
     }
     router.push(`/courses/compare?courses=${comparisonList.join(',')}`);
